@@ -1,7 +1,6 @@
-# Temporary verification workflow. It lives only on the nohwnd/ZertoApiWrapper
-# verification branch and is not part of the pull request. It runs the repository's
-# own build.ps1 on the same four legs as azure-pipelines.yml, so the migration can be
-# checked on Windows PowerShell 5.1 as well as PowerShell 7 on Windows, Linux and macOS.
+# Temporary verification workflow. It lives only on the nohwnd/ZertoApiWrapper verification
+# branches and is not part of the pull request. It runs the repository's own build.ps1 on the
+# same legs as azure-pipelines.yml, plus Windows PowerShell 5.1.
 name: Pester 6 verification
 
 on:
@@ -9,27 +8,27 @@ on:
   workflow_dispatch:
 
 jobs:
-  build:
-    name: ${{ matrix.name }}
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows PowerShell 5.1
-            os: windows-latest
-            shell: powershell
-          - name: PowerShell 7 on Windows
-            os: windows-latest
-            shell: pwsh
-          - name: PowerShell 7 on Ubuntu
-            os: ubuntu-latest
-            shell: pwsh
-          - name: PowerShell 7 on macOS
-            os: macos-latest
-            shell: pwsh
+  windows-powershell-51:
+    runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build and test
-        shell: ${{ matrix.shell }}
-        run: .\build.ps1 -Verbose
+      - shell: powershell
+        run: ./build.ps1 -Verbose
+  windows-pwsh:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./build.ps1 -Verbose
+  ubuntu-pwsh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./build.ps1 -Verbose
+  macos-pwsh:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - shell: pwsh
+        run: ./build.ps1 -Verbose
