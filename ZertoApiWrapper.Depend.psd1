@@ -19,7 +19,7 @@
             SkipPublisherCheck = $true
         }
         Target         = 'CurrentUser'
-        Version        = '4.10.1'
+        Version        = '6.3.0'
         Tags           = 'Bootstrap'
     }
 

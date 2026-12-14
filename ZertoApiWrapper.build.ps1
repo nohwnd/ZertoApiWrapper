@@ -20,6 +20,34 @@ function ImportBuiltModule {
     }
     Import-Module ("{0}\ZertoApiWrapper.psd1" -f $moduleOutPath) -ErrorAction Stop
 }
+
+function Invoke-ZertoPesterRun {
+    param([Parameter(Mandatory)][string]$OutputFile)
+    $configuration = New-PesterConfiguration
+    $configuration.Run.Path = $BuildRoot
+    $configuration.Run.PassThru = $true
+    $configuration.Filter.Tag = 'Unit'
+    $configuration.Output.Verbosity = 'Normal'
+    $configuration.TestResult.Enabled = $true
+    $configuration.TestResult.OutputFormat = 'NUnitXml'
+    $configuration.TestResult.OutputPath = $OutputFile
+    Invoke-Pester -Configuration $configuration
+}
+
+function Assert-ZertoPesterRun {
+    param([Parameter(Mandatory)]$Result)
+    # Gate on $Result.Result, not on FailedCount. A file that fails to parse, or a setup block that
+    # throws, produces no failed test at all, so FailedCount stays 0 while the run as a whole failed.
+    # Those errors are reported on the container, so print them, they are not in the test list.
+    $brokenFiles = @($Result.Containers | Where-Object { $_.ErrorRecord })
+    foreach ($container in $brokenFiles) {
+        Write-Build Red ("Test file failed outside of a test: {0}" -f $container.Item)
+        foreach ($errorRecord in @($container.ErrorRecord)) {
+            Write-Build Red ("  {0}" -f $errorRecord)
+        }
+    }
+    Assert ('Passed' -eq $Result.Result) ("Pester run result is '{0}'. {1} test(s) failed, {2} file(s) failed outside of a test. Aborting build." -f $Result.Result, $Result.FailedCount, $brokenFiles.Count)
+}
 #EndRegion
 
 #Region - Module Checks
@@ -33,10 +61,10 @@ task CheckPlatyPSInstalled {
 <# Synopsis: Ensure Pester is installed #>
 task CheckPesterInstalled {
     Get-Module -Name Pester | Remove-Module -Force
-    if ($null -eq (Get-Module -List Pester)) {
-        Install-Module -Scope CurrentUser -Repository PSGallery -Name Pester -MaximumVersion 4.99
+    if ($null -eq (Get-Module -List Pester | Where-Object { $_.Version -ge [version]'6.0.0' })) {
+        Install-Module -Scope CurrentUser -Repository PSGallery -Name Pester -MinimumVersion 6.0.0 -SkipPublisherCheck -Force
     }
-    Import-Module -Name Pester -MaximumVersion 4.99 -Force
+    Import-Module -Name Pester -MinimumVersion 6.0.0 -Force
 }
 
 <# Synopsis: Ensure PSScriptAnalyzer is installed #>
@@ -95,18 +123,14 @@ task CleanPublish {
 #Region - Pester Tests
 task SourceFileTests CheckPesterInstalled, {
     ImportSourceModule
-    $testResultsFile = "$BuildRoot\Tests\SourceTestResults.xml"
-    $script:results = Invoke-Pester -Script "$BuildRoot" -Tag Unit -OutputFile $testResultsFile -PassThru -Show Fails
-    $FailureMessage = '{0} Unit test(s) failed. Aborting build' -f $results.FailedCount
-    Assert ($results.FailedCount -eq 0) $FailureMessage
+    $script:results = Invoke-ZertoPesterRun -OutputFile "$BuildRoot\Tests\SourceTestResults.xml"
+    Assert-ZertoPesterRun -Result $script:results
 }
 
 task BuiltFileTests CreatePsm1ForRelease, CheckPesterInstalled, {
     ImportBuiltModule
-    $testResultsFile = "$BuildRoot\Tests\BuiltTestResults.xml"
-    $script:results = Invoke-Pester -Script "$BuildRoot" -Tag Unit -OutputFile $testResultsFile -PassThru -Show Failed
-    $FailureMessage = '{0} Unit test(s) failed. Aborting build' -f $results.FailedCount
-    Assert ($results.FailedCount -eq 0) $FailureMessage
+    $script:results = Invoke-ZertoPesterRun -OutputFile "$BuildRoot\Tests\BuiltTestResults.xml"
+    Assert-ZertoPesterRun -Result $script:results
 }
 #EndRegion
 
