@@ -1,12 +1,17 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+    }
 
-    Context "$global:function::Parameter Unit Tests" {
-        It "$global:function should have exactly 20 parameters defined" {
-            (Get-Command $global:function).Parameters.Count | Should -Be 20
+
+    Context "$function::Parameter Unit Tests" {
+        It "$function should have exactly 20 parameters defined" {
+            (Get-Command $function).Parameters.Count | Should -Be 20
         }
 
         $ParameterTestCases = @(
@@ -22,35 +27,35 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> parameter is of <Type> type" -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Mandatory, $Validation)
-            Get-Command $global:function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
+            Get-Command $function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
         }
 
         It "<ParameterName> parameter has correct validation setting"  -TestCases $ParameterTestCases {
             param($ParameterName, $Validation)
             Switch ($Validation) {
                 'NotNullOrEmpty' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
                 }
 
                 'Set' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateSet] }.Count | Should -Be 1
                 }
 
                 'Range' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateRange] }.Count | Should -Be 1
                 }
 
                 'ShouldProcess' {
-                    $scriptBlock = (Get-Command $global:function).ScriptBlock
+                    $scriptBlock = (Get-Command $function).ScriptBlock
                     $scriptBlock | Should -match 'SupportsShouldProcess'
                     $scriptBlock | Should -match '\$PSCmdlet\.ShouldProcess\(.+\)'
                 }
 
                 $null {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.TypeId.Count | Should -Be 2
                 }
 
@@ -61,41 +66,39 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "Commit Policy Default Value is 'RollBack'" {
-            Get-Command $global:function | Should -HaveParameter commitPolicy -DefaultValue "Rollback"
+            Get-Command $function | Should -HaveParameter commitPolicy -DefaultValue "Rollback"
         }
 
         It "Commit Policy Only Accecpts 'RollBack', 'Commit', or 'None'" {
-            (Get-Command $global:function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -HaveCount 3
-            (Get-Command $global:function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 'RollBack'
-            (Get-Command $global:function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 'Commit'
-            (Get-Command $global:function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 'None'
+            (Get-Command $function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -HaveCount 3
+            (Get-Command $function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 'RollBack'
+            (Get-Command $function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 'Commit'
+            (Get-Command $function).Parameters['commitPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 'None'
         }
 
         It "Shutdown Policy Default Value is '0'" {
-            Get-Command $global:function | Should -HaveParameter shutdownPolicy -DefaultValue 0
+            Get-Command $function | Should -HaveParameter shutdownPolicy -DefaultValue 0
         }
 
         It "Shutdown Policy Only Accecpts 'RollBack', 'Commit', or 'None'" {
-            (Get-Command $global:function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -HaveCount 3
-            (Get-Command $global:function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 0
-            (Get-Command $global:function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 1
-            (Get-Command $global:function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 2
+            (Get-Command $function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -HaveCount 3
+            (Get-Command $function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 0
+            (Get-Command $function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 1
+            (Get-Command $function).Parameters['shutdownPolicy'].Attributes.Where{ $_ -is [ValidateSet] }.ValidValues | Should -Contain 2
         }
 
         It "Time to wait before shutdown in sec should have a default value of 3600" {
-            Get-Command $global:function | Should -HaveParameter timeToWaitBeforeShutdownInSec -DefaultValue 3600
+            Get-Command $function | Should -HaveParameter timeToWaitBeforeShutdownInSec -DefaultValue 3600
         }
 
         It "Time to wait before shutdown in sec should have a minimum value of 300 and max value of 86400" {
-            (Get-Command $global:function).Parameters['timeToWaitBeforeShutdownInSec'].Attributes.Where{ $_ -is [ValidateRange] }.MinRange | Should -Be 300
-            (Get-Command $global:function).Parameters['timeToWaitBeforeShutdownInSec'].Attributes.Where{ $_ -is [ValidateRange] }.MaxRange | Should -Be 86400
+            (Get-Command $function).Parameters['timeToWaitBeforeShutdownInSec'].Attributes.Where{ $_ -is [ValidateRange] }.MinRange | Should -Be 300
+            (Get-Command $function).Parameters['timeToWaitBeforeShutdownInSec'].Attributes.Where{ $_ -is [ValidateRange] }.MaxRange | Should -Be 86400
         }
     }
 
-    Context "$global:function::Parameter Functional Tests" {
+    Context "$function::Parameter Functional Tests" {
 
     }
 }
 
-Remove-Variable -Name here -Scope Global
-Remove-Variable -Name function -Scope Global

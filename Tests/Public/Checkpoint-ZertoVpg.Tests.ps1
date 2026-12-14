@@ -1,26 +1,31 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
     BeforeAll {
-        $script:ScriptBlock = (Get-Command $global:function).ScriptBlock
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        $script:ScriptBlock = (Get-Command $function).ScriptBlock
     }
 
-    Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest {
-        return (Get-Content "$global:here\Mocks\TaskId.txt")
-    }
-    Mock -ModuleName ZertoApiWrapper -CommandName get-zertovpg -ParameterFilter { $VpgName -eq "MyVpg" } {
-        return (Get-Content "$global:here\Mocks\VPGInfo.json" -Raw | ConvertFrom-Json)
+    BeforeAll {
+        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest {
+            return (Get-Content "$PSScriptRoot\Mocks\TaskId.txt")
+        }
+        Mock -ModuleName ZertoApiWrapper -CommandName get-zertovpg -ParameterFilter { $VpgName -eq "MyVpg" } {
+            return (Get-Content "$PSScriptRoot\Mocks\VPGInfo.json" -Raw | ConvertFrom-Json)
+        }
+        Mock -ModuleName ZertoApiWrapper -CommandName get-zertovpg { }
     }
 
-    Context "$($global:function)::Parameter Unit Tests" {
+    Context "$($function)::Parameter Unit Tests" {
         It "Has a parameter for the VpgName that is Mandatory" {
-            Get-Command $global:function | Should -HaveParameter vpgName -Mandatory -Type 'String[]'
+            Get-Command $function | Should -HaveParameter vpgName -Mandatory -Type 'String[]'
         }
 
         It "Has a parameter for the CheckpointName that is Mandatory" {
-            Get-Command $global:function | Should -HaveParameter CheckpointName -Mandatory -Type String
+            Get-Command $function | Should -HaveParameter CheckpointName -Mandatory -Type String
         }
 
         It "Throws and error when an empty or null checkpointName is specified" {
@@ -34,14 +39,14 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "Does not support 'SupportsShouldProcess'" {
-            Get-Command $global:function | Should -Not -HaveParameter WhatIf
-            Get-Command $global:function | Should -Not -HaveParameter Confirm
+            Get-Command $function | Should -Not -HaveParameter WhatIf
+            Get-Command $function | Should -Not -HaveParameter Confirm
             $script:ScriptBlock | Should -not -match 'SupportsShouldProcess'
             $script:ScriptBlock | Should -not -match '\$PSCmdlet\.ShouldProcess\(.+\)'
         }
     }
 
-    Context "$($global:function)::Function Unit Tests" {
+    Context "$($function)::Function Unit Tests" {
 
         It "should return a not null or empty string" {
             $results = Checkpoint-ZertoVpg -vpgName "MyVpg" -checkpointName "My Checkpoint Name"
@@ -54,10 +59,12 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             $results | Should -Be "Cannot find VPG named DoesNotExist. Please check the name and try again."
         }
 
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 2
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Get-ZertoVpg -Exactly 1
+        It "calls Invoke-ZertoRestRequest exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 1 -Scope Context
+        }
+        It "calls Get-ZertoVpg exactly 2 times" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Get-ZertoVpg -Exactly 2 -Scope Context
+        }
     }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global

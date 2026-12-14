@@ -1,16 +1,18 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
     BeforeAll {
-        $script:ScriptBlock = (Get-Command $global:function).ScriptBlock
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        $script:ScriptBlock = (Get-Command $function).ScriptBlock
     }
 
-    Context "$global:function::Parameter Unit Tests" {
+    Context "$function::Parameter Unit Tests" {
 
-        It "$global:function should have exactly 16 parameters defined" {
-            (Get-Command $global:function).Parameters.Count | Should -Be 16
+        It "$function should have exactly 16 parameters defined" {
+            (Get-Command $function).Parameters.Count | Should -Be 16
         }
 
         $ParameterTestCases = @(
@@ -21,19 +23,19 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> parameter is of <Type> type" -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Mandatory, $Validation)
-            Get-Command $global:function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
+            Get-Command $function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
         }
 
         It "<ParameterName> parameter has correct validation setting"  -TestCases $ParameterTestCases {
             param($ParameterName, $Validation)
             Switch ($Validation) {
                 'Range' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateRange] }.Count | Should -Be 1
                 }
 
                 'NotNullOrEmpty' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
                 }
 
@@ -44,28 +46,30 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "targetPort Parameter should have a default value of 9081" {
-            Get-Command $global:function | Should -HaveParameter targetPort -DefaultValue 9081
+            Get-Command $function | Should -HaveParameter targetPort -DefaultValue 9081
         }
 
         It "targetPort Parameter should have a Min value of 1024" {
-            (Get-Command $global:function).Parameters['targetPort'].Attributes.Where{ $_ -is [ValidateRange] }.MinRange | Should -Be 1024
+            (Get-Command $function).Parameters['targetPort'].Attributes.Where{ $_ -is [ValidateRange] }.MinRange | Should -Be 1024
         }
 
         It "targetPort Parameter should have a Max value of 65535" {
-            (Get-Command $global:function).Parameters['targetPort'].Attributes.Where{ $_ -is [ValidateRange] }.MaxRange | Should -Be 65535
+            (Get-Command $function).Parameters['targetPort'].Attributes.Where{ $_ -is [ValidateRange] }.MaxRange | Should -Be 65535
         }
 
         It "Supports 'SupportsShouldProcess'" {
-            Get-Command $global:function | Should -HaveParameter WhatIf
-            Get-Command $global:function | Should -HaveParameter Confirm
+            Get-Command $function | Should -HaveParameter WhatIf
+            Get-Command $function | Should -HaveParameter Confirm
             $script:ScriptBlock | Should -Match 'SupportsShouldProcess'
             $script:ScriptBlock | Should -Match '\$PSCmdlet\.ShouldProcess\(.+\)'
         }
     }
 
     Context "Add-ZertoPeerSite::Functional Unit Tests" {
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest {
-            return (Get-Content "$global:here\Mocks\TaskId.txt")
+        BeforeAll {
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest {
+                return (Get-Content "$PSScriptRoot\Mocks\TaskId.txt")
+            }
         }
 
         It "Returns a string value when no Token Passed" {
@@ -87,8 +91,8 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             $results | Should -BeNullOrEmpty
         }
 
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 2
+        It "calls Invoke-ZertoRestRequest exactly 2 times" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 2 -Scope Context
+        }
     }
 }
-Remove-Variable -Name here -Scope Global
-Remove-Variable -Name function -Scope Global

@@ -1,12 +1,21 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+    }
 
-    InModuleScope -ModuleName ZertoApiWrapper {
 
-        Context "$global:function::Parameter Unit Tests" {
+    InModuleScope -ModuleName ZertoApiWrapper -Parameters @{ function = $function } {
+        BeforeAll {
+            $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        }
+
+
+        Context "$function::Parameter Unit Tests" {
 
             $testCases = @(
                 @{ParameterName = 'uri'; Type = 'String'; Mandatory = $true; TestName = 'URI' }
@@ -16,16 +25,16 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
             It "Parameter present and Type test for: <TestName> " -TestCases $testCases {
                 param($parameterName, $type, $Mandatory)
-                Get-Command $global:function | Should -HaveParameter $parameterName -Type $type
+                Get-Command $function | Should -HaveParameter $parameterName -Type $type
                 if ($Mandatory) {
-                    Get-Command $global:function | Should -HaveParameter $parameterName -Mandatory
+                    Get-Command $function | Should -HaveParameter $parameterName -Mandatory
                 } else {
-                    Get-Command $global:function | Should -HaveParameter $parameterName -Not -Mandatory
+                    Get-Command $function | Should -HaveParameter $parameterName -Not -Mandatory
                 }
             }
 
             It "Method parameter default is 'GET'" {
-                Get-Command $global:function | Should -HaveParameter Method -DefaultValue "GET"
+                Get-Command $function | Should -HaveParameter Method -DefaultValue "GET"
             }
 
             $NotNullOrEmptyTests = @(
@@ -51,10 +60,12 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             }
         }
 
-        Context "$global:function::Function Unit Tests" {
+        Context "$function::Function Unit Tests" {
 
-            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-RestMethod {
-                "Ran Command"
+            BeforeAll {
+                Mock -ModuleName ZertoApiWrapper -CommandName Invoke-RestMethod {
+                    "Ran Command"
+                }
             }
 
             BeforeEach {
@@ -68,23 +79,23 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
             It "throws when the last action was over 60 minutes ago" {
                 $script:zaLastActionTime = (Get-Date).AddMinutes(-61).Ticks
-                { Invoke-ZARestRequest -uri "myuri" } | Should Throw "Authorization Token has Expired."
+                { Invoke-ZARestRequest -uri "myuri" } | Should -Throw -ExpectedMessage "*Authorization Token has Expired.*"
             }
 
             It "throws when the zaHeaders variable does not exits" {
                 Remove-Variable -Name zaHeaders -Scope Script
-                { Invoke-ZARestRequest -uri "myuri" } | Should Throw "Zerto Analytics Connection does not Exist."
+                { Invoke-ZARestRequest -uri "myuri" } | Should -Throw -ExpectedMessage "*Zerto Analytics Connection does not Exist.*"
             }
 
             It "throws when the zaLastActionTime variable does not exist" {
                 Remove-Variable -Name zaLastActionTime -Scope Script
-                { Invoke-ZARestRequest -uri "myuri" } | Should Throw "Zerto Analytics Connection does not Exist."
+                { Invoke-ZARestRequest -uri "myuri" } | Should -Throw -ExpectedMessage "*Zerto Analytics Connection does not Exist.*"
             }
 
-            Assert-MockCalled -CommandName Invoke-RestMethod -ModuleName ZertoApiWrapper -Exactly 1
+            It "calls Invoke-RestMethod exactly once" {
+                Should -Invoke -CommandName Invoke-RestMethod -ModuleName ZertoApiWrapper -Exactly 1 -Scope Context
+            }
         }
     }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global

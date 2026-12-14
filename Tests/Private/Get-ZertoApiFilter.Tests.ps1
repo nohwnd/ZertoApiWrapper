@@ -1,27 +1,36 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+    }
 
-    InModuleScope -ModuleName ZertoApiWrapper {
-        Context "$global:function::Parameter Unit Tests" {
+
+    InModuleScope -ModuleName ZertoApiWrapper -Parameters @{ function = $function } {
+        BeforeAll {
+            $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        }
+
+        Context "$function::Parameter Unit Tests" {
             It "has a mandatory hashtable parameter for the filterTable" {
-                Get-Command $global:function | Should -HaveParameter filterTable -Mandatory -Type Hashtable
+                Get-Command $function | Should -HaveParameter filterTable -Mandatory -Type Hashtable
             }
 
             It "FilterTable should not accecpt a Null or Empty parameter" {
-                { Get-ZertoApiFilter -filtertable (@{ }) } | Should Throw
-                { Get-ZertoApiFilter -filtertable "" } | Should Throw
-                { Get-ZertoApiFilter -filtertable $null } | Should Throw
+                { Get-ZertoApiFilter -filtertable (@{ }) } | Should -Throw
+                { Get-ZertoApiFilter -filtertable "" } | Should -Throw
+                { Get-ZertoApiFilter -filtertable $null } | Should -Throw
             }
 
             It "should have an Output type of String" {
-                (Get-Command $global:function).OutputType.Name | Should -Match "String"
+                (Get-Command $function).OutputType.Name | Should -Match "String"
             }
         }
 
-        Context "$global:function::Function Unit Tests" {
+        Context "$function::Function Unit Tests" {
             BeforeAll {
                 $singleBoolItemTest = @{"BoolItem" = $True }
                 $oneItemTest = @{ OneItem = "Test" }
@@ -70,5 +79,3 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
     }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global

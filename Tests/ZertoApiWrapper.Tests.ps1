@@ -1,10 +1,28 @@
 #Requires -Modules Pester
-$testPath = Split-Path -Parent $PSCommandPath
-$docsPath = $testPath -replace 'Tests', 'docs'
-$modulePath = $testPath -replace 'Tests', 'ZertoApiWrapper'
-$module = Split-Path -Leaf $modulePath
+BeforeDiscovery {
+    $testPath = $PSScriptRoot
+    $modulePath = $testPath -replace 'Tests', 'ZertoApiWrapper'
+    $module = Split-Path -Leaf $modulePath
+    # The per-function Context blocks are built during Discovery, so the file list and everything
+    # the block names are made of has to be known here.
+    $functionCases = @(
+        Get-ChildItem $modulePath -Recurse -Include '*.ps1' -ErrorAction SilentlyContinue | ForEach-Object {
+            @{
+                Function  = $_
+                Name      = $_.BaseName
+                IsPrivate = $_.DirectoryName.Contains('Private')
+            }
+        }
+    )
+}
 
 Describe "Module: $module" -Tags 'Unit' {
+    BeforeAll {
+        $testPath = $PSScriptRoot
+        $docsPath = $testPath -replace 'Tests', 'docs'
+        $modulePath = $testPath -replace 'Tests', 'ZertoApiWrapper'
+        $module = Split-Path -Leaf $modulePath
+    }
 
     Context "Module Configuration" {
 
@@ -51,62 +69,60 @@ Describe "Module: $module" -Tags 'Unit' {
         }
     }
 
-    $Functions = Get-ChildItem $modulePath -Recurse -Include '*.ps1' -ErrorAction SilentlyContinue
+    Context "Function $module::<Name>" -ForEach $functionCases {
+        BeforeAll {
+            $contents = Get-Content -Path $Function.FullName -ErrorAction Stop
+            $externalHelpFile = "{0}\{1}.md" -f $docsPath, $Function.BaseName
+        }
 
-    foreach ($function in $functions) {
-        $contents = Get-Content -Path $function.FullName -ErrorAction Stop
-        $externalHelpFile = "{0}\{1}.md" -f $docsPath, $function.BaseName
-        Context "Function $module::$($Function.BaseName)" {
+        It "Has a Pester Test" {
+            $testFunction = ($Function.Name) -Replace '.ps1', '.Tests.ps1'
+            $functionFolder = (Split-Path -leaf $(Split-Path -Parent $Function.FullName))
+            $testFunctionPath = "{0}\{1}\{2}" -f $testPath, $functionFolder, $testFunction
+            $testFunctionPath | Should -Exist
+        }
 
-            It "Has a Pester Test" {
-                $testFunction = ($Function.Name) -Replace '.ps1', '.Tests.ps1'
-                $functionFolder = (Split-Path -leaf $(Split-Path -Parent $function.FullName))
-                $testFunctionPath = "{0}\{1}\{2}" -f $testPath, $functionFolder, $testFunction
-                $testFunctionPath | Should -Exist
+        if ( -not $_.IsPrivate ) {
+
+            It "Has an external help file defined" {
+                $contents | Select-Object -First 1 | Should -Be "<# .ExternalHelp ./en-us/ZertoApiWrapper-help.xml #>"
             }
 
-            if ( -not ($function.directoryname.contains('Private'))) {
+            It "Has an external help markdown file" {
+                $externalHelpFile | Should -Exist
+            }
 
-                It "Has an external help file defined" {
-                    $contents | Select-Object -First 1 | Should -Be "<# .ExternalHelp ./en-us/ZertoApiWrapper-help.xml #>"
+            It "External Help file does not contain place holder values" {
+                $stubExist = Get-Content -Path $externalHelpFile | Where-Object { $_.Trim() -like '*{{*}}*' }
+                if ($stubExist) {
+                    Write-Warning "Found a stub in the Markdown File $externalHelpFile"
+                    Write-Warning "$stubExist"
                 }
+                $stubExist | Should -BeNullOrEmpty
+            }
+        }
 
-                It "Has an external help markdown file" {
-                    $externalHelpFile | Should -Exist
+        It "Is an advanced function" {
+            $Function.FullName | Should -FileContentMatch 'function'
+            $Function.FullName | Should -FileContentMatch 'cmdletbinding'
+            $Function.FullName | Should -FileContentMatch 'param'
+        }
+
+        It "Is valid Powershell (Has no script errors)" {
+            $errors = $null
+            $null = [System.Management.Automation.PSParser]::Tokenize($contents, [ref]$errors)
+            $errors | Should -HaveCount 0
+        }
+
+        It "Has openbraces on the same line as the statement" {
+            $openingBracesExist = $contents | Where-Object { $_.Trim() -eq '{' }
+            if ($openingBracesExist) {
+                Write-Warning "Found the following opening brances on their own line:"
+                foreach ($openingBrace in $openingBracesExist) {
+                    Write-Warning "Opening Brace on it's own line - $openingBrace"
                 }
-
-                It "External Help file does not contain place holder values" {
-                    $stubExist = Get-Content -Path $externalHelpFile | Where-Object { $_.Trim() -like '*{{*}}*' }
-                    if ($stubExist) {
-                        Write-Warning "Found a stub in the Markdown File $externalHelpFile"
-                        Write-Warning "$stubExist"
-                    }
-                    $stubExist | Should benullorempty
-                }
             }
-
-            It "Is an advanced function" {
-                $Function.FullName | Should -FileContentMatch 'function'
-                $Function.FullName | Should -FileContentMatch 'cmdletbinding'
-                $Function.FullName | Should -FileContentMatch 'param'
-            }
-
-            It "Is valid Powershell (Has no script errors)" {
-                $errors = $null
-                $null = [System.Management.Automation.PSParser]::Tokenize($contents, [ref]$errors)
-                $errors | Should -HaveCount 0
-            }
-
-            It "Has openbraces on the same line as the statement" {
-                $openingBracesExist = $contents | Where-Object { $_.Trim() -eq '{' }
-                if ($openingBracesExist) {
-                    Write-Warning "Found the following opening brances on their own line:"
-                    foreach ($openingBrace in $openingBracesExist) {
-                        Write-Warning "Opening Brace on it's own line - $openingBrace"
-                    }
-                }
-                $openingBracesExist | Should -BeNullOrEmpty
-            }
+            $openingBracesExist | Should -BeNullOrEmpty
         }
     }
 }

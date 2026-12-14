@@ -1,16 +1,26 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+    }
 
-    InModuleScope -ModuleName ZertoApiWrapper {
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-RestMethod {
-            "Ran Command"
+
+    InModuleScope -ModuleName ZertoApiWrapper -Parameters @{ function = $function } {
+        BeforeAll {
+            $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-RestMethod {
+                "Ran Command"
+            }
         }
 
-        Context "$global:function::Parameter Unit Tests" {
-            $thisCommand = Get-Command Invoke-ZertoRestRequest
+        Context "$function::Parameter Unit Tests" {
+            BeforeAll {
+                $thisCommand = Get-Command Invoke-ZertoRestRequest
+            }
             $ParameterNameTestCases = @(
                 @{ParameterName = "uri"; Type = "String"; Mandatory = $true; DefaultValue = $null; TestName = "URI" }
                 @{ParameterName = "method"; Type = "String"; Mandatory = $false; DefaultValue = 'GET'; TestName = "Method" }
@@ -54,9 +64,11 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             }
         }
 
-        Context "$global:function::Function Unit Tests" {
-            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-RestMethod {
-                "Ran Command"
+        Context "$function::Function Unit Tests" {
+            BeforeAll {
+                Mock -ModuleName ZertoApiWrapper -CommandName Invoke-RestMethod {
+                    "Ran Command"
+                }
             }
 
             BeforeEach {
@@ -72,18 +84,18 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
             It "throws an error when zvmLastAction was more than 30 minutes ago" {
                 Set-Variable -Name zvmLastAction -Scope Script -Value $(Get-Date).AddMinutes(-31).Ticks
-                { Invoke-ZertoRestRequest -uri "MyUri" } | Should Throw "Authorization Token has Expired"
+                { Invoke-ZertoRestRequest -uri "MyUri" } | Should -Throw -ExpectedMessage "*Authorization Token has Expired*"
             }
 
             It "throws an error when the zvmServer variable does not exist" {
                 Remove-Variable -Name zvmServer -Scope Script
-                { Invoke-ZertoRestRequest -uri "MyUri" } | Should Throw "Zerto Connection does not Exist."
+                { Invoke-ZertoRestRequest -uri "MyUri" } | Should -Throw -ExpectedMessage "*Zerto Connection does not Exist.*"
             }
 
-            Assert-MockCalled -CommandName Invoke-RestMethod -ModuleName ZertoApiWrapper -Exactly 1
+            It "calls Invoke-RestMethod exactly once" {
+                Should -Invoke -CommandName Invoke-RestMethod -ModuleName ZertoApiWrapper -Exactly 1 -Scope Context
+            }
         }
     }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global

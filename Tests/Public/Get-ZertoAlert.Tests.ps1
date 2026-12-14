@@ -1,16 +1,21 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+    }
 
-    Context "$global:function::Parameter Unit Tests" {
+
+    Context "$function::Parameter Unit Tests" {
 
         $ParameterTestCases = @(
             @{ParameterName = 'alertId'; Type = 'String[]'; Mandatory = $true; Validation = 'NotNullOrEmpty' }
-            @{ParameterName = 'entities'; Type = 'Switch'; Mandatory = $false; Validation = $null }
-            @{ParameterName = 'helpIdentifiers'; Type = 'Switch'; Mandatory = $false; Validation = $null }
-            @{ParameterName = 'levels'; Type = 'Switch'; Mandatory = $false; Validation = $null }
+            @{ParameterName = 'entities'; Type = 'Switch'; Mandatory = $true; Validation = $null }
+            @{ParameterName = 'helpIdentifiers'; Type = 'Switch'; Mandatory = $true; Validation = $null }
+            @{ParameterName = 'levels'; Type = 'Switch'; Mandatory = $true; Validation = $null }
             @{ParameterName = 'startDate'; Type = 'String'; Mandatory = $false; Validation = 'NotNullOrEmpty' }
             @{ParameterName = 'endDate'; Type = 'String'; Mandatory = $false; Validation = 'NotNullOrEmpty' }
             @{ParameterName = 'vpgIdentifier'; Type = 'String'; Mandatory = $false; Validation = 'NotNullOrEmpty' }
@@ -23,29 +28,27 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> parameter is of <Type> type" -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Mandatory, $Validation)
-            Get-Command $global:function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
+            Get-Command $function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
         }
 
         It "<ParameterName> parameter has correct validation setting"  -TestCases $ParameterTestCases {
             param($ParameterName, $Validation)
             Switch ($Validation) {
                 'NotNullOrEmpty' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
                 }
 
                 $null {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.TypeId.Count | Should -Be 2
                 }
             }
         }
     }
 
-    Context "$global:function::Parameter Functional Tests" {
+    Context "$function::Parameter Functional Tests" {
 
     }
 }
 
-Remove-Variable -Name here -Scope Global
-Remove-Variable -Name function -Scope Global

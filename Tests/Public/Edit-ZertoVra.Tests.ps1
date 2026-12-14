@@ -1,26 +1,36 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
 
-    Mock -ModuleName ZertoApiWrapper Invoke-ZertoRestRequest {
-        Get-Content $global:here\Mocks\TaskId.txt
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        Mock -ModuleName ZertoApiWrapper Invoke-ZertoRestRequest {
+            Get-Content $PSScriptRoot\Mocks\TaskId.txt
+        }
     }
 
-    Mock -ModuleName ZertoApiWrapper Get-ZertoVra -ParameterFilter { $vraIdentifier -in @("MyVraIdentifier", "PasswordVraIdentifier") } {
-        Get-Content $global:here\Mocks\GetSingleVra.json -Raw | ConvertFrom-Json
+    BeforeAll {
+        Mock -ModuleName ZertoApiWrapper Get-ZertoVra -ParameterFilter { $vraIdentifier -in @("MyVraIdentifier", "PasswordVraIdentifier") } {
+            Get-Content $PSScriptRoot\Mocks\GetSingleVra.json -Raw | ConvertFrom-Json
+        }
     }
 
-    Mock -ModuleName ZertoApiWrapper Get-ZertoVra -ParameterFilter { $vraIdentifier -eq "DoesNotExist" } {
-        $null
+    BeforeAll {
+        Mock -ModuleName ZertoApiWrapper Get-ZertoVra -ParameterFilter { $vraIdentifier -eq "DoesNotExist" } {
+            $null
+        }
     }
 
-    Mock -ModuleName ZertoApiWrapper Get-ZertoVra -ParameterFilter { $vraIdentifier -eq "DhcpVraIdentifier" } {
-        Get-Content $global:here\Mocks\GetDhcpVra.json -Raw | ConvertFrom-Json
+    BeforeAll {
+        Mock -ModuleName ZertoApiWrapper Get-ZertoVra -ParameterFilter { $vraIdentifier -eq "DhcpVraIdentifier" } {
+            Get-Content $PSScriptRoot\Mocks\GetDhcpVra.json -Raw | ConvertFrom-Json
+        }
     }
 
-    Context "$($global:function)::Parameter Unit Tests" {
+    Context "$($function)::Parameter Unit Tests" {
 
         $ParameterTestCases = @(
             @{ParameterName = 'vraIdentifier'; Type = 'String'; Mandatory = $true }
@@ -33,7 +43,7 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> parameter is of <Type> type" -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Mandatory)
-            Get-Command $global:function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
+            Get-Command $function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
         }
 
         $StringTestCases = @(
@@ -43,7 +53,7 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> validates against null or empty values" -TestCases $StringTestCases {
             param($ParameterName)
-            $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+            $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
             $attrs.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
         }
 
@@ -55,30 +65,30 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> validates string for a valid IP Address" -TestCases $IpAddrTestCases {
             param($ParameterName)
-            $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+            $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
             $attrs.Where{ $_ -is [ValidateScript] }.Count | Should -Be 1
             $attrs.Where{ $_ -is [ValidateScript] }.ScriptBlock | Should -Match '\$_ \-match \[IPAddress\]\$_'
         }
 
         It "Supports 'SupportsShouldProcess'" {
-            Get-Command $global:function | Should -HaveParameter WhatIf
-            Get-Command $global:function | Should -HaveParameter Confirm
-            (Get-Command $global:function).ScriptBlock | Should -Match 'SupportsShouldProcess'
-            (Get-Command $global:function).ScriptBlock | Should -Match '\$PSCmdlet\.ShouldProcess\(.+\)'
+            Get-Command $function | Should -HaveParameter WhatIf
+            Get-Command $function | Should -HaveParameter Confirm
+            (Get-Command $function).ScriptBlock | Should -Match 'SupportsShouldProcess'
+            (Get-Command $function).ScriptBlock | Should -Match '\$PSCmdlet\.ShouldProcess\(.+\)'
         }
     }
 
-    Context "$($global:function)::Function Unit Tests" {
+    Context "$($function)::Function Unit Tests" {
 
         It "Returns a task id string" {
             $results = Edit-ZertoVra -vraIdentifier "MyVraIdentifier" -groupName "MyGroup"
-            $results | Should not benullorempty
+            $results | Should -Not -BeNullOrEmpty
             $results | Should -BeOfType "String"
             $results | Should -BeExactly "7e79035e-fb8c-47fe-815c-12ddd41708e6.3e4cdd0d-1064-4022-921f-6265ad6d335a"
         }
 
         It "Throws an error when the VPG does not exist" {
-            { Edit-ZertoVra -vraIdentifier "DoesNotExist" -groupName "MyNewGroup" } | Should Throw "VRA with Identifier:"
+            { Edit-ZertoVra -vraIdentifier "DoesNotExist" -groupName "MyNewGroup" } | Should -Throw -ExpectedMessage "*VRA with Identifier:*"
         }
 
         It "Runs when passed static IP information" {
@@ -95,9 +105,11 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
     }
-    Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 4
-    Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Get-ZertoVra -Exactly 5
+    It "calls Invoke-ZertoRestRequest exactly 4 times" {
+        Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 4 -Scope Describe
+    }
+    It "calls Get-ZertoVra exactly 5 times" {
+        Should -Invoke -ModuleName ZertoApiWrapper -CommandName Get-ZertoVra -Exactly 5 -Scope Describe
+    }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global

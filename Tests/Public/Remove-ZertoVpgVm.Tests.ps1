@@ -1,16 +1,18 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
     BeforeAll {
-        $script:ScriptBlock = (Get-Command $global:function).ScriptBlock
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        $script:ScriptBlock = (Get-Command $function).ScriptBlock
     }
 
-    Context "$global:function::Parameter Unit Tests" {
+    Context "$function::Parameter Unit Tests" {
 
-        It "$global:function should have exactly 15 parameters defined" {
-            (Get-Command $global:function).Parameters.Count | Should -Be 15
+        It "$function should have exactly 15 parameters defined" {
+            (Get-Command $function).Parameters.Count | Should -Be 15
         }
 
         $ParameterTestCases = @(
@@ -20,14 +22,14 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> parameter is of <Type> type" -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Mandatory, $Validation)
-            Get-Command $global:function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
+            Get-Command $function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
         }
 
         It "<ParameterName> parameter has correct validation setting"  -TestCases $ParameterTestCases {
             param($ParameterName, $Validation)
             Switch ($Validation) {
                 'NotNullOrEmpty' {
-                    $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+                    $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
                     $attrs.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
                 }
 
@@ -38,8 +40,8 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "Supports 'SupportsShouldProcess'" {
-            Get-Command $global:function | Should -HaveParameter WhatIf
-            Get-Command $global:function | Should -HaveParameter Confirm
+            Get-Command $function | Should -HaveParameter WhatIf
+            Get-Command $function | Should -HaveParameter Confirm
             $script:ScriptBlock | Should -Match 'SupportsShouldProcess'
             $script:ScriptBlock | Should -Match '\$PSCmdlet\.ShouldProcess\(.+\)'
         }
@@ -48,5 +50,3 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
     Context "Add-ZertoPeerSite::Functional Unit Tests" {
     }
 }
-Remove-Variable -Name here -Scope Global
-Remove-Variable -Name function -Scope Global

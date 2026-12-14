@@ -1,15 +1,17 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
     BeforeAll {
-        $script:ScriptBlock = (Get-Command $global:function).ScriptBlock
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        $script:ScriptBlock = (Get-Command $function).ScriptBlock
     }
 
-    Context "$global:function::Parameter Unit Tests" {
-        It "$global:function should have exactly 23 parameters defined" {
-            (Get-Command $global:function).Parameters.Count | Should -Be 23
+    Context "$function::Parameter Unit Tests" {
+        It "$function should have exactly 23 parameters defined" {
+            (Get-Command $function).Parameters.Count | Should -Be 23
         }
 
         $ParameterTestCases = @(
@@ -26,12 +28,12 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
 
         It "<ParameterName> parameter is of <Type> type" -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Mandatory)
-            Get-Command $global:function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
+            Get-Command $function | Should -HaveParameter $ParameterName -Mandatory:$Mandatory -Type $Type
         }
 
         It "<ParameterName> parameter has correct validation setting of <Validation>"  -TestCases $ParameterTestCases {
             param($ParameterName, $Type, $Validation)
-            $attrs = (Get-Command $global:function).Parameters[$ParameterName].Attributes
+            $attrs = (Get-Command $function).Parameters[$ParameterName].Attributes
             Switch ($Validation) {
 
                 'NotNullOrEmpty' {
@@ -49,86 +51,88 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             }
         }
 
-        It "$($global:function) does not have 'SupportsShouldProcess'" {
-            Get-Command $global:function | Should -not -HaveParameter WhatIf
-            Get-Command $global:function | Should -not -HaveParameter Confirm
+        It "$($function) does not have 'SupportsShouldProcess'" {
+            Get-Command $function | Should -not -HaveParameter WhatIf
+            Get-Command $function | Should -not -HaveParameter Confirm
             $script:ScriptBlock | Should -not -match 'SupportsShouldProcess'
             $script:ScriptBlock | Should -not -match '\$PSCmdlet\.ShouldProcess\(.+\)'
         }
 
     }
 
-    Context "$global:function::Parameter Functional Tests" {
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-NoParams.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/devices'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-devices.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/devices?hostIdentifier=4567'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-devices-hostid.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/hosts'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-hosts.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/hosts/4567'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-hosts-hostid.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-SiteId.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/datastores'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-datastores.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/datastoreclusters'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-datastoreClusters.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/networks'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-Networks.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/folders'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-Folders.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/hostclusters'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-hostClusters.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/resourcepools'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-ResourcePools.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/vms'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-VMs.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/repositories'
-        } {
-            return (Get-Content "$global:here\Mocks\VirtualSite-repositories.json" -Raw) | ConvertFrom-Json
-        } -Verifiable
+    Context "$function::Parameter Functional Tests" {
+        BeforeAll {
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-NoParams.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/devices'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-devices.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/devices?hostIdentifier=4567'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-devices-hostid.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/hosts'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-hosts.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/hosts/4567'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-hosts-hostid.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-SiteId.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/datastores'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-datastores.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/datastoreclusters'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-datastoreClusters.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/networks'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-Networks.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/folders'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-Folders.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/hostclusters'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-hostClusters.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/resourcepools'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-ResourcePools.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/vms'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-VMs.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/repositories'
+            } {
+                return (Get-Content "$PSScriptRoot\Mocks\VirtualSite-repositories.json" -Raw) | ConvertFrom-Json
+            } -Verifiable
+        }
 
         It "Should return all known sites when called without parameters" {
             $results = Get-ZertoVirtualizationSite
@@ -210,52 +214,80 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             $results.Path | Should -not -be $null
         }
 
-        Assert-VerifiableMock
+        It "all verifiable mocks were invoked" {
+            Should -InvokeVerifiable
+        }
 
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/devices'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/devices?hostIdentifier=4567'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/hosts'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/hosts/4567'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/datastores'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/datastoreclusters'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/networks'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/folders'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/hostclusters'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/resourcepools'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/vms'
-        } -Exactly 1
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
-            $uri -eq 'virtualizationsites/1234/repositories'
-        } -Exactly 1
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/devices' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/devices'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/devices?hostIdentifier=4567' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/devices?hostIdentifier=4567'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/hosts' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/hosts'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/hosts/4567' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/hosts/4567'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/datastores' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/datastores'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/datastoreclusters' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/datastoreclusters'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/networks' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/networks'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/folders' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/folders'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/hostclusters' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/hostclusters'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/resourcepools' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/resourcepools'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/vms' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/vms'
+            } -Exactly 1 -Scope Context
+        }
+        It "calls Invoke-ZertoRestRequest for 'virtualizationsites/1234/repositories' exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -ParameterFilter {
+                $uri -eq 'virtualizationsites/1234/repositories'
+            } -Exactly 1 -Scope Context
+        }
     }
 }
 
-Remove-Variable -Name here -Scope Global
-Remove-Variable -Name function -Scope Global

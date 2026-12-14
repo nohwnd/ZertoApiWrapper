@@ -1,28 +1,31 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
+    BeforeAll {
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+    }
 
-    Context "$global:function::Parameter Unit Tests" {
-        It "$global:function should have exactly 12 parameters defined" {
-            (Get-Command $global:function).Parameters.Count | Should -Be 12
+
+    Context "$function::Parameter Unit Tests" {
+        It "$function should have exactly 12 parameters defined" {
+            (Get-Command $function).Parameters.Count | Should -Be 12
         }
 
         It "zOrgIdentifier Parameter should be present and of 'String' Type" {
-            Get-Command $global:function | Should -HaveParameter zOrgIdentifier -Type String -Mandatory:$false
+            Get-Command $function | Should -HaveParameter zOrgIdentifier -Type String -Mandatory:$false
         }
 
         It "zOrgIdentifier has the NotNullOrEmpty Validator" {
-            (Get-Command $global:function).Parameters['zOrgIdentifier'].Attributes.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
+            (Get-Command $function).Parameters['zOrgIdentifier'].Attributes.Where{ $_ -is [ValidateNotNullOrEmpty] }.Count | Should -Be 1
         }
 
     }
 
-    Context "$global:function::Parameter Functional Tests" {
+    Context "$function::Parameter Functional Tests" {
 
     }
 }
 
-Remove-Variable -Name here -Scope Global
-Remove-Variable -Name function -Scope Global

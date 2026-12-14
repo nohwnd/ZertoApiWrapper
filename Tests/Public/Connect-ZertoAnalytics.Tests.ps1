@@ -1,29 +1,36 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
     BeforeAll {
-        $script:ScriptBlock = (Get-Command $global:function).ScriptBlock
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        $script:ScriptBlock = (Get-Command $function).ScriptBlock
     }
 
-    Context "$($global:function)::Parameter Unit Tests" {
+    Context "$($function)::Parameter Unit Tests" {
         It "Has a parameter for the Required Credentials that is Mandatory" {
-            Get-Command $global:function | Should -HaveParameter credential -Mandatory -Type PSCredential
+            Get-Command $function | Should -HaveParameter credential -Mandatory -Type PSCredential
         }
     }
 
-    Context "$($global:function)::Function Unit Tests" {
+    Context "$($function)::Function Unit Tests" {
 
-        InModuleScope -ModuleName ZertoApiWrapper {
-            Mock -CommandName Invoke-ZARestRequest {
-                return (Get-Content "$global:here\Mocks\ZAToken.json"-Raw | ConvertFrom-Json)
+        InModuleScope -ModuleName ZertoApiWrapper -Parameters @{ function = $function } {
+            BeforeAll {
+                $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+                Mock -CommandName Invoke-ZARestRequest {
+                    return (Get-Content "$PSScriptRoot\Mocks\ZAToken.json"-Raw | ConvertFrom-Json)
+                }
             }
 
-            $password = 'NotARealPassword' | ConvertTo-SecureString -AsPlainText -Force
-            $cred = New-Object pscredential('NotARealUser', $password)
+            BeforeAll {
+                $password = 'NotARealPassword' | ConvertTo-SecureString -AsPlainText -Force
+                $cred = New-Object pscredential('NotARealUser', $password)
 
-            $results = Connect-ZertoAnalytics -credential $cred
+                $results = Connect-ZertoAnalytics -credential $cred
+            }
 
             It "Creates a Script Level Hashtable Variable for the ZertoAnalytics Headers" {
                 $script:zaHeaders | Should -BeOfType Hashtable
@@ -64,9 +71,9 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
             }
         }
 
-        Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZARestRequest -Exactly 1
+        It "calls Invoke-ZARestRequest exactly once" {
+            Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZARestRequest -Exactly 1 -Scope Context
+        }
     }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global

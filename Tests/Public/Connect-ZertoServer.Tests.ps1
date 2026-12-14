@@ -1,16 +1,18 @@
 #Requires -Modules Pester
-$global:here = (Split-Path -Parent $PSCommandPath)
-$global:function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+BeforeDiscovery {
+    $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+}
 
-Describe $global:function -Tag 'Unit', 'Source', 'Built' {
+Describe $function -Tag 'Unit', 'Source', 'Built' {
     BeforeAll {
-        $script:ScriptBlock = (Get-Command $global:function).ScriptBlock
+        $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+        $script:ScriptBlock = (Get-Command $function).ScriptBlock
     }
 
-    Context "$($global:function)::Parameter Unit Tests" {
+    Context "$($function)::Parameter Unit Tests" {
 
         It "server vairable has a mandatory String parameter" {
-            Get-Command $global:function | Should -HaveParameter zertoserver -Mandatory -Type String
+            Get-Command $function | Should -HaveParameter zertoserver -Mandatory -Type String
         }
 
         It "server variable does not accecpt an empty or null input" {
@@ -19,9 +21,9 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "port variable has a non-mandatory String parameter" {
-            Get-Command $global:function | Should -HaveParameter zertoPort -Not -Mandatory
-            Get-Command $global:function | Should -HaveParameter zertoPort -Type String
-            Get-Command $global:function | Should -HaveParameter zertoPort -DefaultValue "9669"
+            Get-Command $function | Should -HaveParameter zertoPort -Not -Mandatory
+            Get-Command $function | Should -HaveParameter zertoPort -Type String
+            Get-Command $function | Should -HaveParameter zertoPort -DefaultValue "9669"
         }
 
         It "port variable does not accecpt an empty or null input" {
@@ -37,7 +39,7 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "has a mandatory PSCredential parameter for the credential vairable" {
-            Get-Command $global:function | Should -HaveParameter credential -Mandatory -Type PSCredential
+            Get-Command $function | Should -HaveParameter credential -Mandatory -Type PSCredential
         }
 
         It "should require a PSCredentialObject for the credentials" {
@@ -47,27 +49,30 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
         }
 
         It "has a switch parameter to return the headers" {
-            Get-Command $global:function | Should -HaveParameter returnHeaders
-            Get-Command $global:function | Should -HaveParameter returnHeaders -Type Switch
+            Get-Command $function | Should -HaveParameter returnHeaders
+            Get-Command $function | Should -HaveParameter returnHeaders -Type Switch
         }
 
         It "has a switch parameter to auto reauthorize the session" {
-            Get-Command $global:function | Should -HaveParameter autoReconnect
-            Get-Command $global:function | Should -HaveParameter autoReconnect -Type Switch
+            Get-Command $function | Should -HaveParameter autoReconnect
+            Get-Command $function | Should -HaveParameter autoReconnect -Type Switch
         }
     }
 
-    InModuleScope -ModuleName ZertoApiWrapper {
-        Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest {
-            # Attempted to Mock this per the Mock Below and it blew up. Auth Headers Returns a Dictionary
-            # and does not index the same way when imported from a JSON file. Need addtional investigation.
-            $xZertoSession = @("e34da0b0-4bc2-4cda-b316-0384e35bdca5")
-            $Headers = @{'x-zerto-session' = $xZertoSession }
-            $results = @{'Headers' = $Headers }
-            return $results
+    InModuleScope -ModuleName ZertoApiWrapper -Parameters @{ function = $function } {
+        BeforeAll {
+            $function = ((Split-Path -Leaf $PSCommandPath).Split('.'))[0]
+            Mock -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest {
+                # Attempted to Mock this per the Mock Below and it blew up. Auth Headers Returns a Dictionary
+                # and does not index the same way when imported from a JSON file. Need addtional investigation.
+                $xZertoSession = @("e34da0b0-4bc2-4cda-b316-0384e35bdca5")
+                $Headers = @{'x-zerto-session' = $xZertoSession }
+                $results = @{'Headers' = $Headers }
+                return $results
+            }
         }
 
-        Context "$($global:function)::InModuleScope Function Unit Tests" {
+        Context "$($function)::InModuleScope Function Unit Tests" {
 
             BeforeAll {
                 $server = '192.168.1.100'
@@ -102,7 +107,9 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
                 $script:zvmHeaders['Accept'] | Should -BeOfType String
             }
 
-            $headers = Connect-ZertoServer -zertoServer $Server -credential $credential -returnHeaders
+            BeforeAll {
+                $headers = Connect-ZertoServer -zertoServer $Server -credential $credential -returnHeaders
+            }
             It "returns a Hashtable with 2 keys" {
                 $headers | Should -BeOfType Hashtable
                 $headers.keys.count | Should -Be 3
@@ -133,10 +140,10 @@ Describe $global:function -Tag 'Unit', 'Source', 'Built' {
                 Connect-ZertoServer -zertoServer $Server -credential $credential | Should -BeNullOrEmpty
             }
 
-            Assert-MockCalled -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 4
+            It "calls Invoke-ZertoRestRequest exactly 4 times" {
+                Should -Invoke -ModuleName ZertoApiWrapper -CommandName Invoke-ZertoRestRequest -Exactly 4 -Scope Context
+            }
         }
     }
 }
 
-Remove-Variable -Name function -Scope Global
-Remove-Variable -Name here -Scope Global
